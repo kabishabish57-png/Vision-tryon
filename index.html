@@ -5,21 +5,36 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>3D Virtual Glasses Try-On</title>
+  <link rel="stylesheet" href="./src/style.css">
 </head>
 <body>
-
+<header>
   <h1>3D Virtual Glasses Try-On</h1>
-  <p>Welcome to our virtual glasses experience.</p>
+  <p>Experience your glasses virtually</p>
+</header>
 
-  <button id="startCamera">Start Camera</button>
+<main class="container">
 
-  <div id="cameraContainer">
+  <div class="camera-box">
     <video id="camera" autoplay playsinline muted></video>
   </div>
 
+  <button id="startCamera">Start Camera</button>
+
   <p id="status">Camera is not started.</p>
 
-  <script type="module" src="./src/main.js"></script>
+  <section class="glasses-section">
+    <h2>Choose Your Glasses</h2>
 
+    <div class="glasses-list">
+      <div class="glasses-item">Black Frame</div>
+      <div class="glasses-item">Round Frame</div>
+      <div class="glasses-item">Gold Frame</div>
+    </div>
+  </section>
+
+</main>
+
+<script type="module" src="./src/main.js"></script>
 </body>
-</html>
+    </html>
