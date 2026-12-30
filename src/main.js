@@ -1,55 +1,41 @@
-
 const button = document.getElementById("startCamera");
 const video = document.getElementById("camera");
 const status = document.getElementById("status");
 
-if (!button || !video || !status) {
-  alert("HTML elements not found. Check index.html");
-} else {
-  button.addEventListener("click", async () => {
-    status.textContent = "Button clicked successfully!";
-    button.disabled = true;
+button.addEventListener("click", async () => {
+  button.disabled = true;
 
-    let stream;
+  try {
+    status.textContent = "Starting camera...";
 
-    try {
-      status.textContent = "Checking camera...";
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "user" },
+      audio: false
+    });
 
-      if (!navigator.mediaDevices?.getUserMedia) {
-        throw new Error("Camera API unavailable. Open HTTPS in Chrome.");
-      }
+    video.srcObject = stream;
+    await video.play();
 
-      stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "user" },
-        audio: false
-      });
+    status.textContent = "Loading face tracking...";
 
-      video.srcObject = stream;
-      await video.play();
+    const faceModule = await import("./faceTracking.js");
 
-      status.textContent = "Camera working! Loading MediaPipe...";
+    await faceModule.startFaceTracking(video, status);
 
-      // Load AI only after camera starts
-      const module = await import("./faceTracking.js");
+    status.textContent = "Loading 3D glasses...";
 
-      await module.startFaceTracking(video, status);
- const threeModule = await import("./threeScene.js");
+    const threeModule = await import("./threeScene.js");
 
-threeModule.showGlasses(video.parentElement);
-      button.textContent = "Camera Started";
+    threeModule.showGlasses(video.parentElement);
 
-    } catch (error) {
-      console.error("ERROR:", error);
+    button.textContent = "Camera Started";
 
-      status.textContent = "ERROR: " + error.message;
+  } catch (error) {
+    console.error(error);
 
-      if (stream) {
-        stream.getTracks().forEach(track => track.stop());
-        video.srcObject = null;
-      }
+    status.textContent = "Error: " + error.message;
 
-      button.disabled = false;
-      button.textContent = "Try Again";
-    }
-  });
-}
+    button.disabled = false;
+    button.textContent = "Try Again";
+  }
+});
