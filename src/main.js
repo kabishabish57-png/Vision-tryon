@@ -1,4 +1,3 @@
-import "./style.css";
 import { startFaceTracking } from "./faceTracking.js";
 
 const button = document.getElementById("startCamera");
