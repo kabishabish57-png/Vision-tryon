@@ -164,7 +164,12 @@ export function showGlasses(container) {
       // Read real 3D face transformation matrix
       const matrices = result.facialTransformationMatrixes;
 
-      if (matrices && matrices.length > 0) {
+      const roll = Math.atan2(
+  rightEye.y - leftEye.y,
+  rightEye.x - leftEye.x
+);
+
+glassesGroup.rotation.set(0, 0, -roll);{
 
         const matrixData = matrices[0].data;
 
