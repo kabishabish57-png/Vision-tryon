@@ -1,3 +1,4 @@
+
 import * as THREE from
   "https://esm.sh/three@0.180.0";
 
@@ -11,17 +12,16 @@ export function showGlasses(container) {
 
   const scene = new THREE.Scene();
 
-  // Use screen-pixel coordinates
   const camera = new THREE.OrthographicCamera(
     -width / 2,
     width / 2,
     height / 2,
     -height / 2,
     0.1,
-    1000
+    2000
   );
 
-  camera.position.z = 100;
+  camera.position.z = 1000;
 
   const renderer = new THREE.WebGLRenderer({
     alpha: true,
@@ -33,6 +33,7 @@ export function showGlasses(container) {
   );
 
   renderer.setSize(width, height);
+  renderer.setClearColor(0x000000, 0);
 
   renderer.domElement.style.position = "absolute";
   renderer.domElement.style.inset = "0";
@@ -40,8 +41,6 @@ export function showGlasses(container) {
   renderer.domElement.style.height = "100%";
   renderer.domElement.style.pointerEvents = "none";
   renderer.domElement.style.zIndex = "5";
-
-  // Match the mirrored front-camera video
   renderer.domElement.style.transform = "scaleX(-1)";
 
   container.appendChild(renderer.domElement);
@@ -64,19 +63,28 @@ export function showGlasses(container) {
     new URL("../glasses.glb", import.meta.url).href,
 
     (gltf) => {
+
       glassesModel = gltf.scene;
 
-      const box = new THREE.Box3().setFromObject(glassesModel);
+      const box = new THREE.Box3().setFromObject(
+        glassesModel
+      );
+
       const size = box.getSize(new THREE.Vector3());
       const center = box.getCenter(new THREE.Vector3());
 
+      // Center the actual GLB model
       glassesModel.position.sub(center);
 
       modelWidth = Math.max(size.x, 0.001);
 
       glassesGroup.add(glassesModel);
 
-      console.log("GLB model ready for face tracking");
+      console.log("3D GLB model loaded", {
+        width: modelWidth,
+        height: size.y,
+        depth: size.z
+      });
     },
 
     undefined,
@@ -86,7 +94,17 @@ export function showGlasses(container) {
     }
   );
 
+  const faceMatrix = new THREE.Matrix4();
+  const facePosition = new THREE.Vector3();
+  const faceQuaternion = new THREE.Quaternion();
+  const faceScale = new THREE.Vector3();
+
+  const targetQuaternion = new THREE.Quaternion();
+
+  let initialized = false;
+
   function animate() {
+
     requestAnimationFrame(animate);
 
     const result = window.latestFaceResult;
@@ -94,9 +112,9 @@ export function showGlasses(container) {
     if (
       glassesModel &&
       result &&
-      result.faceLandmarks &&
-      result.faceLandmarks.length > 0
+      result.faceLandmarks?.length > 0
     ) {
+
       const landmarks = result.faceLandmarks[0];
 
       // Outer eye corners
@@ -111,25 +129,75 @@ export function showGlasses(container) {
         rightEye.y - leftEye.y
       );
 
-      // Face position in screen pixels
-      const x = (centerX - 0.5) * width;
+      // Screen position
+      const x = (0.5 - centerX) * width;
       const y = (0.5 - centerY) * height;
 
-      // Position and approximate frame width
-      glassesGroup.position.set(x, y, 0);
-
-      const desiredWidth = eyeDistance * width * 1.35;
-
-      const scale = desiredWidth / modelWidth;
-      glassesGroup.scale.setScalar(scale);
-
-      // Follow head tilt
-      const angle = Math.atan2(
-        -(rightEye.y - leftEye.y),
-        rightEye.x - leftEye.x
+      glassesGroup.position.x = THREE.MathUtils.lerp(
+        glassesGroup.position.x,
+        x,
+        0.35
       );
 
-      glassesGroup.rotation.z = angle;
+      glassesGroup.position.y = THREE.MathUtils.lerp(
+        glassesGroup.position.y,
+        y,
+        0.35
+      );
+
+      // Correct frame width based on eye distance.
+      // Adjust FIT_FACTOR after testing.
+      const FIT_FACTOR = 1.12;
+
+      const desiredWidth = eyeDistance * width * FIT_FACTOR;
+
+      const targetScale = desiredWidth / modelWidth;
+
+      const smoothScale = THREE.MathUtils.lerp(
+        glassesGroup.scale.x,
+        targetScale,
+        0.25
+      );
+
+      glassesGroup.scale.setScalar(smoothScale);
+
+      // Read real 3D face transformation matrix
+      const matrices = result.facialTransformationMatrixes;
+
+      if (matrices && matrices.length > 0) {
+
+        const matrixData = matrices[0].data;
+
+        if (matrixData && matrixData.length === 16) {
+
+          faceMatrix.fromArray(matrixData);
+
+          faceMatrix.decompose(
+            facePosition,
+            faceQuaternion,
+            faceScale
+          );
+
+          targetQuaternion.copy(faceQuaternion);
+
+          if (!initialized) {
+            glassesGroup.quaternion.copy(targetQuaternion);
+            initialized = true;
+          } else {
+            glassesGroup.quaternion.slerp(
+              targetQuaternion,
+              0.25
+            );
+          }
+        }
+      }
+
+      glassesGroup.visible = true;
+
+    } else {
+
+      glassesGroup.visible = false;
+      initialized = false;
     }
 
     renderer.render(scene, camera);
@@ -138,6 +206,7 @@ export function showGlasses(container) {
   animate();
 
   window.addEventListener("resize", () => {
+
     const w = container.clientWidth;
     const h = container.clientHeight;
 
@@ -147,6 +216,7 @@ export function showGlasses(container) {
     camera.bottom = -h / 2;
 
     camera.updateProjectionMatrix();
+
     renderer.setSize(w, h);
   });
 }
