@@ -1,36 +1,53 @@
-import { startFaceTracking } from "./faceTracking.js";
 
 const button = document.getElementById("startCamera");
 const video = document.getElementById("camera");
 const status = document.getElementById("status");
 
-button.addEventListener("click", async () => {
-  button.disabled = true;
+if (!button || !video || !status) {
+  alert("HTML elements not found. Check index.html");
+} else {
+  button.addEventListener("click", async () => {
+    status.textContent = "Button clicked successfully!";
+    button.disabled = true;
 
-  try {
-    status.textContent = "Requesting camera permission...";
+    let stream;
 
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: {
-        facingMode: "user",
-        width: { ideal: 1280 },
-        height: { ideal: 720 }
-      },
-      audio: false
-    });
+    try {
+      status.textContent = "Checking camera...";
 
-    video.srcObject = stream;
-    await video.play();
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new Error("Camera API unavailable. Open HTTPS in Chrome.");
+      }
 
-    status.textContent = "Camera started. Loading AI...";
-    button.textContent = "Camera Started";
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user" },
+        audio: false
+      });
 
-    await startFaceTracking(video, status);
+      video.srcObject = stream;
+      await video.play();
 
-  } catch (error) {
-    console.error(error);
-    status.textContent = "Error: " + error.message;
-    button.disabled = false;
-    button.textContent = "Try Again";
-  }
-});
+      status.textContent = "Camera working! Loading MediaPipe...";
+
+      // Load AI only after camera starts
+      const module = await import("./faceTracking.js");
+
+      await module.startFaceTracking(video, status);
+
+      button.textContent = "Camera Started";
+
+    } catch (error) {
+      console.error("ERROR:", error);
+
+      status.textContent = "ERROR: " + error.message;
+
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+        video.srcObject = null;
+      }
+
+      button.disabled = false;
+      button.textContent = "Try Again";
+    }
+  });
+}
