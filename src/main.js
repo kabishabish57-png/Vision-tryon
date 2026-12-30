@@ -33,7 +33,9 @@ if (!button || !video || !status) {
       const module = await import("./faceTracking.js");
 
       await module.startFaceTracking(video, status);
+ const threeModule = await import("./threeScene.js");
 
+threeModule.showGlasses(video.parentElement);
       button.textContent = "Camera Started";
 
     } catch (error) {
